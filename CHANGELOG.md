@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
+### Added
+
+- ポップアップで「上書き」を押したら、一覧の下に「元に戻す」を 8 秒出すようにした。押し間違えても上書き前の位置とサイズに戻せる
+
 ### Changed
 
 - 共通部分を Window Presets から git submodule で取り込む構成にした。clone するときは `--recurse-submodules` を付ける(すでに clone してあるなら `git submodule update --init`)。動きと設定は変わらない
