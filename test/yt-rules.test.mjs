@@ -1,70 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  exportData,
-  importData,
-  isYouTubeVideoPage,
-  normalizePattern,
-  migratePriority,
-  pick,
-  reportMatches,
-  resolve,
-  suggestPattern,
-  urlMatches,
-} from "../rules.js";
+import { exportData, importData, resolve as coreResolve } from "../window-presets/core/rules.js";
+import { isYouTubeVideoPage, migratePriority, reportMatches } from "../yt-rules.js";
+import flavor from "../flavor.js";
 
+const resolve = (presets, url, report) => coreResolve(presets, url, report, flavor);
 const LIVE = "https://www.youtube.com/@example/live";
-
-test("urlMatches: 前方一致は区切りか末尾まで", () => {
-  assert.ok(urlMatches(LIVE, LIVE));
-  assert.ok(urlMatches(`${LIVE}?si=abc`, LIVE));
-  assert.ok(urlMatches(`${LIVE}/`, LIVE));
-  assert.ok(urlMatches(`${LIVE}#x`, LIVE));
-  assert.ok(!urlMatches(`${LIVE}stream`, LIVE));
-  assert.ok(!urlMatches("https://www.youtube.com/@example2/live", "https://www.youtube.com/@example"));
-});
-
-test("urlMatches: 区切りで終わるパターンは続きを何でも許す", () => {
-  assert.ok(urlMatches("https://www.youtube.com/@example/videos", "https://www.youtube.com/@example/"));
-  assert.ok(urlMatches("https://www.youtube.com/watch?v=abc&t=1", "https://www.youtube.com/watch?v=abc&"));
-});
-
-test("urlMatches: ワイルドカードとスキーム省略", () => {
-  assert.ok(urlMatches(LIVE, "https://www.youtube.com/@*/live"));
-  assert.ok(!urlMatches("https://www.youtube.com/@example/videos", "https://www.youtube.com/@*/live"));
-  assert.ok(urlMatches(LIVE, "www.youtube.com/@example/live"));
-  assert.ok(urlMatches("http://www.youtube.com/@example/live", "www.youtube.com/@example/live"));
-  assert.ok(!urlMatches(LIVE, "https://youtube.com/@example/live"));
-  assert.ok(!urlMatches("https://wwwXyoutube.com/", "https://www.youtube.com/"));
-  assert.ok(urlMatches("https://www.youtube.com/watch?v=abc", "https://www.youtube.com/watch?v=abc"));
-});
-
-test("normalizePattern: 空・コメント・全一致は捨てる", () => {
-  assert.equal(normalizePattern("  "), null);
-  assert.equal(normalizePattern("# memo"), null);
-  assert.equal(normalizePattern("*"), null);
-  assert.equal(normalizePattern("**"), null);
-  assert.equal(normalizePattern(` ${LIVE} `), LIVE);
-});
 
 const urlPick = (presets, url) => resolve(presets, url, null).preset;
 
-test("URL: 並び順が上の設定を使う、http(s) 以外は対象外", () => {
-  const wide = { id: "a", urls: ["https://example.com/"] };
-  const narrow = { id: "b", urls: ["https://example.com/live"] };
-  assert.equal(urlPick([narrow, wide], "https://example.com/live/x").id, "b");
-  assert.equal(urlPick([wide, narrow], "https://example.com/live/x").id, "a");
-  assert.equal(urlPick([narrow, wide], "https://example.com/feed").id, "a");
-  assert.equal(urlPick([narrow], "https://example.org/"), null);
-  assert.equal(urlPick([{ id: "c", urls: ["chrome://*"] }], "chrome://newtab/"), null);
-  assert.equal(urlPick([], undefined), null);
-});
-
-test("suggestPattern: 付け足しのクエリは落とし、本体のクエリは残す", () => {
-  assert.equal(suggestPattern(`${LIVE}?si=xyz#t`), LIVE);
-  assert.equal(suggestPattern("https://www.youtube.com/watch?v=abc#t"), "https://www.youtube.com/watch?v=abc");
-  assert.equal(suggestPattern("chrome://extensions/"), "");
-  assert.equal(suggestPattern("not a url"), "");
+test("YouTube 以外は URL だけで決める", () => {
+  const wide = { id: "a", urls: ["https://example.com/"], keywords: ["x"], isDefault: true };
+  assert.equal(urlPick([wide], "https://example.com/live").id, "a");
+  assert.equal(urlPick([wide], "https://example.org/"), null);
 });
 
 test("isYouTubeVideoPage: 配信があり得るページだけ", () => {
@@ -92,12 +40,6 @@ test("reportMatches: 今の URL の報告か", () => {
   assert.ok(!reportMatches(live("https://www.youtube.com/watch?v=old", "x", "old"), WATCH));
   assert.ok(reportMatches(live(LIVE, "x", "any"), LIVE));
   assert.ok(!reportMatches(null, WATCH));
-});
-
-test("pick: 並び順が上の設定 → 同じ設定なら URL と表示", () => {
-  assert.equal(pick([{ preset: { id: "a" }, by: "url", rank: 1 }, { preset: { id: "b" }, by: "title", rank: 0 }]).preset.id, "b");
-  assert.equal(pick([{ preset: { id: "a" }, by: "title", rank: 0 }, { preset: { id: "a" }, by: "url", rank: 0 }]).by, "url");
-  assert.equal(pick([]), null);
 });
 
 test("resolve: 縦型配信は設定1、残りの配信は設定2", () => {
@@ -185,9 +127,9 @@ test("exportData / importData: 書き出したものを読み込むと元に戻�
     { id: "v", name: "縦型", left: 1180, top: 25, width: 560, height: 1050, urls: [LIVE], keywords: ["#縦型配信"], portrait: true },
     { id: "h", name: "横型", left: 0, top: 25, width: 1440, height: 860, urls: [], keywords: [], isDefault: true },
   ];
-  const data = JSON.parse(JSON.stringify(exportData({ enabled: false, notify: false, presets })));
+  const data = JSON.parse(JSON.stringify(exportData({ enabled: false, notify: false, presets }, flavor)));
   assert.equal(data.format, "yt-window-presets");
-  const back = importData(data);
+  const back = importData(data, flavor);
   assert.equal(back.enabled, false);
   assert.equal(back.notify, false);
   assert.deepEqual(back.presets.map((p) => p.id), ["v", "h"]);
@@ -195,19 +137,20 @@ test("exportData / importData: 書き出したものを読み込むと元に戻�
   assert.equal(back.presets[1].isDefault, true);
   assert.ok(!("isDefault" in back.presets[0]));
   assert.equal(back.presets[0].portrait, true);
+  assert.deepEqual(back.presets[0].keywords, ["#縦型配信"]);
   assert.ok(!("portrait" in back.presets[1]));
 });
 
 test("importData: 形式が違う・数値でないものは読み込まない、値は整える", () => {
-  assert.throws(() => importData({ sets: [] }), /Window Presets/);
-  assert.throws(() => importData({ format: "yt-window-presets", presets: [{ name: "x", left: "a", top: 0, width: 1, height: 1 }] }), /数値/);
+  assert.throws(() => importData({ sets: [] }, flavor), /YouTube Window Presets/);
+  assert.throws(() => importData({ format: "yt-window-presets", presets: [{ name: "x", left: "a", top: 0, width: 1, height: 1 }] }, flavor), /数値/);
   const r = importData({
     format: "yt-window-presets",
     presets: [
       { id: "a", name: " a ", left: 1.4, top: "2", width: 10, height: 10, urls: [" x.com/ ", "*", "x.com/"], keywords: ["#k", "#k", " "], isDefault: true },
       { id: "a", name: "", left: 0, top: 0, width: 800, height: 600, isDefault: true },
     ],
-  });
+  }, flavor);
   assert.equal(r.enabled, true);
   assert.equal(r.notify, true);
   const [a, b] = r.presets;

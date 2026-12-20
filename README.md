@@ -75,6 +75,14 @@ YouTube では、配信かどうか・タイトル・(「縦長の配信」を�
 
 ## インストール
 
+共通部分を [Window Presets](https://github.com/huro3h/window-presets) から git submodule で取り込んでいるので、submodule ごと取得します。
+
+```sh
+git clone --recurse-submodules https://github.com/huro3h/yt-window-presets.git
+# すでに clone してあるなら
+git submodule update --init
+```
+
 1. `chrome://extensions` で「デベロッパー モード」をオンにする
 2. 「パッケージ化されていない拡張機能を読み込む」でこのディレクトリを選ぶ
 

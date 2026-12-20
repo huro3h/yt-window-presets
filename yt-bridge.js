@@ -1,6 +1,6 @@
 document.addEventListener("yt-window-presets:report", (e) => {
   try {
-    chrome.runtime.sendMessage({ type: "yt-report", report: JSON.parse(e.detail) });
+    chrome.runtime.sendMessage({ type: "page-report", report: JSON.parse(e.detail) });
   } catch {}
 });
 

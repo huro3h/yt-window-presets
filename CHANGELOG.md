@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 共通部分を Window Presets から git submodule で取り込む構成にした。clone するときは `--recurse-submodules` を付ける(すでに clone してあるなら `git submodule update --init`)。動きと設定は変わらない
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

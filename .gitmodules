@@ -1,0 +1,3 @@
+[submodule "window-presets"]
+	path = window-presets
+	url = https://github.com/huro3h/window-presets.git
